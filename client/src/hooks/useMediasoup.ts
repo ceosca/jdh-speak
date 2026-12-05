@@ -713,6 +713,10 @@ const TOGGLE_DEDUP_MS = 1000;
 // mic doesn't clip: transparent until peaks approaching 0 dBFS, then ~20:1 with a
 // fast attack. Adds ~5 ms of look-ahead latency, negligible for voice.
 const MIC_LIMITER = { threshold: -3, knee: 0, ratio: 20, attack: 0.003, release: 0.25 };
+// Makeup gain (linear) applied to the mic ONLY when noise suppression is OFF, to match
+// the louder, AGC-processed level you get with it ON (see makeupGain in ensureOutGraph).
+// ~+11 dB; the limiter catches the resulting peaks. Tuned by ear against suppression-ON.
+const MIC_MAKEUP_NO_SUPPRESSION = 3.5;
 
 // Crossfade duration (in setTargetAtTime time-constant seconds). ~3 s total
 // perceived fade because setTargetAtTime reaches 63 % at one τ; the remainder
@@ -1202,6 +1206,7 @@ export function useMediasoup() {
   const outGraphRef = useRef<{
     micSource: MediaStreamAudioSourceNode | null;
     micGain: GainNode;
+    makeupGain: GainNode;
     limiter: DynamicsCompressorNode;
     outDest: MediaStreamAudioDestinationNode;
     displaySource: MediaStreamAudioSourceNode | null;
@@ -1591,6 +1596,17 @@ export function useMediasoup() {
     const ctx = sharedAudioContext;
     const micGain = ctx.createGain();
     micGain.gain.value = store.getState().micGain;
+    // MAKEUP GAIN for the suppression-OFF path. With noise suppression ON, iOS/WebKit's
+    // VPIO applies its own AGC — it compresses and lifts the quiet body of speech, so the
+    // voice sounds loud and even. With suppression OFF we send the raw mic: peaks are fine
+    // (measured ~0.4 on a real iPhone) but the average is low, so it's perceived quiet and
+    // the slider has to go to 400%. This makeup gain drives the signal into the existing
+    // limiter (threshold -3, ratio 20), which catches the peaks — so the body of the voice
+    // comes up to roughly the suppression-ON loudness without clipping. Transparent (1.0)
+    // when suppression is ON (VPIO already did it) and in jam (wants the rawest path).
+    // applyMicMakeup sets it from the current voice-processing / jam state.
+    const makeupGain = ctx.createGain();
+    makeupGain.gain.value = 1;
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = MIC_LIMITER.threshold;
     limiter.knee.value = MIC_LIMITER.knee;
@@ -1622,7 +1638,8 @@ export function useMediasoup() {
     centerAnalyserR.fftSize = 2048;
     const centerAnalyserL = ctx.createAnalyser();
     centerAnalyserL.fftSize = 2048;
-    micGain.connect(limiter);
+    micGain.connect(makeupGain);
+    makeupGain.connect(limiter);
     limiter.connect(micSplit);
     micSplit.connect(micMerge, 0, 0); // mic L -> output L (always)
     micSplit.connect(centerRKeep, 1); // mic R -> keep-gain -> output R
@@ -1693,6 +1710,7 @@ export function useMediasoup() {
     outGraphRef.current = {
       micSource: null,
       micGain,
+      makeupGain,
       limiter,
       outDest,
       displaySource: null,
@@ -1777,6 +1795,17 @@ export function useMediasoup() {
     }, 50);
   }, []);
 
+  // Set the makeup gain from the current voice-processing / jam state: boost only when
+  // suppression is OFF and not jamming (see MIC_MAKEUP_NO_SUPPRESSION). Ramped so a
+  // mid-call suppression toggle doesn't jump.
+  const applyMicMakeup = useCallback(() => {
+    const g = outGraphRef.current;
+    if (!g) return;
+    const st = store.getState();
+    const boost = !st.voiceProcessingEnabled && !st.jamMode ? MIC_MAKEUP_NO_SUPPRESSION : 1;
+    g.makeupGain.gain.setTargetAtTime(boost, sharedAudioContext.currentTime, 0.05);
+  }, [store]);
+
   // (Re)route the raw mic into the outgoing graph. Idempotent for a given
   // stream; re-runs when the mic is re-acquired (track died / device change).
   const connectMicToGraph = useCallback(
@@ -1818,6 +1847,9 @@ export function useMediasoup() {
       // re-opens the mic. Detection starts centred and flips to stereo as soon as the
       // mic's R carries signal (see detectMonoCentering), so no case sends left-only.
       detectMonoCentering(g);
+      // Match the makeup gain to the current suppression state (this re-runs on a
+      // suppression toggle, which re-acquires the mic).
+      applyMicMakeup();
       // Android: a new mic can switch the phone into/out of call mode — re-open the call
       // output so the hardware volume buttons keep controlling what you hear.
       scheduleReopenCallOutput();
@@ -1826,7 +1858,7 @@ export function useMediasoup() {
       diagEvent(`mic ec=${ms?.echoCancellation} ch=${ms?.channelCount}`);
       diagSend("mic");
     },
-    [ensureOutGraph, detectMonoCentering],
+    [ensureOutGraph, detectMonoCentering, applyMicMakeup],
   );
 
   // --- Device selection (set in the lobby or via the in-call settings) ---
