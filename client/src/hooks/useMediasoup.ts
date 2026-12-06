@@ -480,10 +480,6 @@ let diagFallbackAt = 0;
 // Per-remote-peer receive stats (set by the hook; see the diag stats effect).
 let diagStatsProvider: (() => Promise<string[]>) | null = null;
 let diagPeers: string[] = [];
-// TEMP telemetry for the "Milu se escucha a la izquierda" case: current mic L/R peak and
-// the mono-centering decision (centerLToR gain: 1 = centred R:=L, 0 = keeping mic R).
-// Lets us read the real right-channel content of a specific iPhone from the diag log.
-let diagGetCenter: (() => { l: number; r: number; c: number }) | null = null;
 // Clock health of the Web Audio render (the AudioShifter's INPUT clock): sampled every
 // 50 ms. Per 10 s window: rate = Δctx.currentTime / Δwall (1.000 = steady), the longest
 // stall (ms without currentTime advancing), stalls >100 ms, and the call element's
@@ -569,7 +565,6 @@ function diagSend(reason: string) {
             lbl: diagMicTrack.label.slice(0, 40),
           }
         : null,
-      ctr: diagGetCenter ? diagGetCenter() : null,
       as: (navigator as unknown as { audioSession?: { type?: string } }).audioSession?.type,
       vis: document.visibilityState,
       pp: diagPeers,
@@ -1648,37 +1643,6 @@ export function useMediasoup() {
     centerLToR.connect(micMerge, 0, 1);
     micSplit.connect(centerAnalyserR, 1); // tap the raw mic R for silence detection
     micSplit.connect(centerAnalyserL, 0); // tap the raw mic L (is the track live at all?)
-    // TEMP telemetry (see diagGetCenter): running max peak of L and R since the last read,
-    // plus the live centering decision, so the diag log shows a phone's real R content.
-    {
-      const an = centerAnalyserR;
-      const bufT = new Float32Array(an.fftSize);
-      let maxL = 0;
-      let maxR = 0;
-      const peak = (a: AnalyserNode) => {
-        a.getFloatTimeDomainData(bufT);
-        let p = 0;
-        for (let i = 0; i < bufT.length; i++) {
-          const v = Math.abs(bufT[i]);
-          if (v > p) p = v;
-        }
-        return p;
-      };
-      window.setInterval(() => {
-        maxL = Math.max(maxL, peak(centerAnalyserL));
-        maxR = Math.max(maxR, peak(centerAnalyserR));
-      }, 100);
-      diagGetCenter = () => {
-        const out = {
-          l: +maxL.toExponential(1),
-          r: +maxR.toExponential(1),
-          c: centerLToR.gain.value,
-        };
-        maxL = 0;
-        maxR = 0;
-        return out;
-      };
-    }
     micMerge.connect(outDest);
     // Spatialised self-monitor: when the monitor is on AND spatial audio is on,
     // your own voice is played back through YOUR seat, so you hear yourself
@@ -1802,7 +1766,10 @@ export function useMediasoup() {
     const g = outGraphRef.current;
     if (!g) return;
     const st = store.getState();
-    const boost = !st.voiceProcessingEnabled && !st.jamMode ? MIC_MAKEUP_NO_SUPPRESSION : 1;
+    // iOS ONLY: the quiet raw mic is a WebKit/iPhone thing. On desktop/Android the
+    // boost drove every voice into the limiter (heavy audible compression for everyone).
+    const boost =
+      isIOS && !st.voiceProcessingEnabled && !st.jamMode ? MIC_MAKEUP_NO_SUPPRESSION : 1;
     g.makeupGain.gain.setTargetAtTime(boost, sharedAudioContext.currentTime, 0.05);
   }, [store]);
 

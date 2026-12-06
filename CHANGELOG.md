@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-12-05
+
+### iPhone sin supresión: más volumen (solo iOS) + Milu a la izquierda
+
+**Milu se oía a la izquierda:** el centrado del micro mono del iPhone (que copia L→R si R viene
+vacío) se resolvió tras recargar; telemetría temporal confirmó R=0 y centrado activo. Telemetría quitada.
+**Volumen sin supresión en iPhone:** con supresión ON, el VPIO de iOS aplica AGC (voz fuerte y pareja);
+sin supresión el micro crudo se percibía bajito (picos ~0.4 medidos, promedio bajo). Se agregó una
+ganancia de compensación (~+11 dB, `MIC_MAKEUP_NO_SUPPRESSION`) antes del limitador.
+**Corrección (c5fa4f2 → este commit):** la compensación se había aplicado a TODOS (escritorio/Android)
+y metía cada voz en el limitador → compresión fuerte para todos. Ahora es **solo iOS**, solo sin
+supresión y fuera de jam; en el resto la ganancia es 1 (transparente, igual que antes).
+
+---
+
 ## 2026-10-04
 
 ### Samsung: al activar la supresión en plena llamada dejaban de oírla
