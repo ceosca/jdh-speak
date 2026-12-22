@@ -4622,9 +4622,15 @@ export function useMediasoup() {
 
       // Someone nudged the room. Announce who as well as playing it — the sound
       // alone doesn't say who sent it, and this app is screen-reader-first.
+      // Every nudge of a burst plays; the announcement (and its chat line) only once per
+      // burst per sender, so a burst doesn't flood the screen reader or the chat.
+      const lastNudgeAnnounce = new Map<string, number>();
       socket.on("peer-nudge", ({ from }: { from: string }) => {
         playCue(sharedAudioContext, "zumbido");
-        store.getState().announceEvent(m.nudge_received({ name: from }));
+        const now = Date.now();
+        const prev = lastNudgeAnnounce.get(from) ?? 0;
+        lastNudgeAnnounce.set(from, now);
+        if (now - prev > 3000) store.getState().announceEvent(m.nudge_received({ name: from }));
       });
 
       socket.on("peer-left", ({ peerId }: { peerId: string }) => {

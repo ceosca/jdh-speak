@@ -8,6 +8,19 @@
 
 ---
 
+## 2026-12-21
+
+### Zumbidos (Alt+Z) en ráfaga llegan a todos
+
+**Qué:** al mandar varios zumbidos seguidos, el que los mandaba oía la ráfaga pero los demás solo uno.
+**Por qué:** el servidor descartaba cualquier zumbido a menos de 5 s del anterior del mismo remitente
+(`NUDGE_MIN_MS`); el emisor los oía igual porque se reproducen localmente antes de enviarse.
+**Cómo:** se quitó el límite del servidor (sin límite, decisión de Cristian). Del lado que recibe suena
+cada zumbido; el anuncio para lector de pantalla y la línea del chat salen una vez por ráfaga y por
+remitente (3 s), para no inundar NVDA ni el chat. **Requiere reiniciar `sonicroom`.**
+
+---
+
 ## 2026-12-05
 
 ### iPhone sin supresión: más volumen (solo iOS) + Milu a la izquierda
