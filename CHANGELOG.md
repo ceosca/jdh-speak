@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-21 Apagado el diagnóstico de teléfonos (batería)
+
+- **Qué:** el diagnóstico temporal de celulares (muestreo cada 50 ms + getStats de todos los peers y un fetch cada 10 s) queda apagado con `PHONE_DIAG = false` en `useMediasoup.ts`.
+- **Por qué:** seguía activo en todo Android/iPhone y gastaba batería (Edu, Android/APK, reportaba que se le drenaba y lo sacaba).
+
 ## 2026-12-21
 
 ### Zumbidos (Alt+Z) en ráfaga llegan a todos

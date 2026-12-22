@@ -522,6 +522,7 @@ function diagEvent(e: string) {
   if (diagEvents.length > 14) diagEvents.shift();
 }
 function diagSend(reason: string) {
+  if (!PHONE_DIAG) return;
   if (!isPhone) return;
   try {
     const st = useRoomStore.getState();
@@ -586,7 +587,9 @@ function diagSend(reason: string) {
     /* diagnostics must never break audio */
   }
 }
-if (isPhone) {
+// Phone diagnostics OFF: the 50 ms sampler + 10 s getStats/fetch drained phone batteries.
+const PHONE_DIAG = false;
+if (isPhone && PHONE_DIAG) {
   window.setInterval(diagClockSample, 50);
   window.setInterval(() => {
     void (async () => {
