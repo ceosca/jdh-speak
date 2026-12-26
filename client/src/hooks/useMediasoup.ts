@@ -140,7 +140,14 @@ interface FileSlot {
 // (see androidCtxVoice). Browsers without the option ignore it (setSinkId handles it).
 const sharedAudioContext = new AudioContext({
   ...(isIOS ? {} : { sampleRate: 48000 }),
-  latencyHint: "interactive",
+  // Phones: "playback" (bigger render buffer). With "interactive" the phone CPU can't
+  // render the whole graph (per-peer gains, analysers, limiter) in the tiny quantum
+  // budget → buffer underruns heard as constant crackling on phones only. The phone's
+  // output already goes through an <audio> element, so the extra ms barely matter.
+  latencyHint:
+    typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+      ? "playback"
+      : "interactive",
   ...(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)
     ? ({ sinkId: { type: "none" } } as unknown as AudioContextOptions)
     : {}),
