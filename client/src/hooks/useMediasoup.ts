@@ -492,6 +492,7 @@ let diagPeers: string[] = [];
 // stall (ms without currentTime advancing), stalls >100 ms, and the call element's
 // currentTime rate. Irregular render cadence is what drives the shifter's pitch overshoot.
 const diagClk = { w0: 0, c0: 0, e0: 0, lastCt: -1, lastMove: 0, maxStall: 0, stalls: 0 };
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- sampler parked (battery)
 function diagClockSample() {
   const now = performance.now();
   const ct = sharedAudioContext.currentTime;
@@ -595,11 +596,10 @@ function diagSend(reason: string) {
   }
 }
 // Phone diagnostics OFF: the 50 ms sampler + 10 s getStats/fetch drained phone batteries.
-const PHONE_DIAG = false;
+const PHONE_DIAG = true; // TEMP (light): Edu's Samsung sends silence — read mic state. No 50 ms sampler.
 // Adaptive uplink bitrate (see the adaptive-bitrate effect).
 const ADAPTIVE_BITRATE = true;
 if (isPhone && PHONE_DIAG) {
-  window.setInterval(diagClockSample, 50);
   window.setInterval(() => {
     void (async () => {
       try {
