@@ -4142,6 +4142,11 @@ export function useMediasoup() {
       const socket = io({
         transports: isPhone ? ["polling", "websocket"] : ["websocket", "polling"],
         tryAllTransports: true,
+        // Android: STAY on polling. Measured on Edu's Samsung: polling connected fine,
+        // the upgrade to WebSocket (a separate TCP connection) died with "transport
+        // error" after ~80 s on his weak cell link. Signaling traffic is tiny, so
+        // polling over the page's own HTTP/2 connection costs nothing audible.
+        upgrade: !isAndroid,
       });
       socketRef.current = socket;
 

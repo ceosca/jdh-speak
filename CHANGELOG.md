@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-25 Android: socket se queda en polling (sin upgrade a WebSocket)
+
+- **Qué:** `upgrade: !isAndroid` en `io()`.
+- **Por qué:** en el Samsung de Edu el polling conectaba bien pero el WebSocket (conexión TCP aparte) moría con "transport error" a los ~80 s con mala señal.
+
 ## 2026-12-25 Android con mala señal: no forzar reconexión por cambios de estimación de red
 
 - **Qué:** la sonda de socket muerto ya no se dispara con cada `navigator.connection` change, solo si cambia el tipo de red (wifi/celular). Además tolera más: 3 pings de 12 s (antes 2 de 8 s).
