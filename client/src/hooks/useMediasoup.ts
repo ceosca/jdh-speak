@@ -2174,8 +2174,8 @@ export function useMediasoup() {
   // ADAPTIVE UPLINK BITRATE. The room bitrate is a fixed ceiling; on a weak uplink
   // (phone on the move) sending it anyway saturates the upload and everyone loses you
   // while you still hear them. Every 2 s read the receiver's RTCP reports for our audio
-  // senders (P2P + SFU producer): on loss > 5 % or RTT > 800 ms step the cap down (x0.6,
-  // floor 24 kbps); after 10 s clean (loss < 1 %, RTT < 400 ms) step back up (x1.3) to
+  // senders (P2P + SFU producer): on loss > 5 % or RTT > 800 ms step the cap down (x0.5,
+  // floor 8 kbps — Opus still intelligible); after 10 s clean (loss < 1 %, RTT < 400 ms) step back up (x1.3) to
   // the room bitrate. Local only — the room setting is untouched.
   useEffect(() => {
     if (!ADAPTIVE_BITRATE) return;
@@ -2220,7 +2220,7 @@ export function useMediasoup() {
         let next = cur;
         if (loss > 0.05 || rtt > 0.8) {
           goodStreak = 0;
-          next = Math.max(24, Math.floor(cur * 0.6));
+          next = Math.max(8, Math.floor(cur * 0.5));
         } else if (loss < 0.01 && rtt < 0.4) {
           if (++goodStreak >= 5 && cur < room) {
             goodStreak = 0;

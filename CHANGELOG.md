@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-25 Bitrate adaptativo: piso 8 kbps y baja más rápido
+
+- **Qué:** el adaptativo ahora baja x0,5 por paso (antes x0,6) hasta un piso de 8 kbps (antes 24). Opus sigue siendo inteligible a 8 kbps.
+- **Por qué:** con datos malísimos (Edu) 24 kbps seguía siendo demasiado para su subida.
+
 ## 2026-12-25 Servidor: pingTimeout 30 s → 60 s
 
 - **Por qué:** con datos muy malos (Motorola de Edu) la red se corta más de 30 s y el servidor lo echaba por "ping timeout", forzando una reentrada completa que corta el audio. Con 60 s esos baches se sobreviven sin reentrar. Requiere reiniciar el servidor.
