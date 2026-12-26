@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-25 Android con mala señal: no forzar reconexión por cambios de estimación de red
+
+- **Qué:** la sonda de socket muerto ya no se dispara con cada `navigator.connection` change, solo si cambia el tipo de red (wifi/celular). Además tolera más: 3 pings de 12 s (antes 2 de 8 s).
+- **Por qué:** en Android ese evento salta todo el tiempo con mala señal; un enlace lento pero vivo fallaba la sonda y se reconectaba a la fuerza cada ~1 min (Edu, Samsung). iPhone no tiene ese evento, por eso Franco no se cortaba en el mismo lugar.
+
 ## 2026-12-25 Teléfonos: socket arranca por polling y sube a WebSocket
 
 - **Qué:** en Android/iPhone `io()` usa `transports: ["polling", "websocket"]` (en computadoras sigue WebSocket primero).

@@ -4160,7 +4160,7 @@ export function useMediasoup() {
         probing = true;
         lastProbeAt = Date.now();
         const ping = (left: number) => {
-          socket.timeout(8000).emit("time-sync", {}, (err: Error | null) => {
+          socket.timeout(12000).emit("time-sync", {}, (err: Error | null) => {
             if (!err || socketRef.current !== socket || !socket.connected) {
               probing = false;
               return;
@@ -4174,11 +4174,23 @@ export function useMediasoup() {
             forceRejoinRef.current("socket-unresponsive", 0);
           });
         };
-        ping(1);
+        ping(2);
       };
       probeSocketRef.current = probeSocket;
       const onOnline = () => probeSocket("online");
-      const onNetChange = () => probeSocket("network-change");
+      // Android fires navigator.connection "change" every time its downlink/RTT ESTIMATE
+      // moves — constantly on a weak cell signal. Probing on each one, a slow-but-alive
+      // link failed the pings and got force-reconnected every ~minute (Edu's Samsung;
+      // Franco's iPhone has no navigator.connection, so it never dropped). Only a real
+      // network switch (type change: wifi <-> cellular) counts now.
+      let lastNetType = (navigator as Navigator & { connection?: { type?: string } }).connection
+        ?.type;
+      const onNetChange = () => {
+        const t = (navigator as Navigator & { connection?: { type?: string } }).connection?.type;
+        if (t === lastNetType) return;
+        lastNetType = t;
+        probeSocket("network-change");
+      };
       const onVisible = () => {
         if (document.visibilityState === "visible") probeSocket("visible");
       };
