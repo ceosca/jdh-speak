@@ -8,6 +8,9 @@
 }
 
 jdh.privatedns.org {
+	# Comprimir JS/CSS/HTML: sin esto ~730 KB viajaban crudos y en datos malos la carga se cortaba.
+	encode zstd gzip
+
 	log {
 		output file /var/log/caddy/access.log {
 			roll_size 5MiB

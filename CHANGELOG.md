@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-25 Bitrate adaptativo de subida + compresión en Caddy
+
+- **Bitrate adaptativo:** cada 2 s se leen los reportes RTCP de los senders de audio (P2P y productor SFU). Con pérdida > 5 % o RTT > 800 ms el tope baja (x0,6, piso 24 kbps); tras 10 s limpios vuelve a subir (x1,3) hasta el bitrate de la sala. Local, no cambia la sala. Por qué: con mala señal (iPhone en la calle, Samsung de Edu) los 128 kbps fijos saturaban la subida y los demás te perdían.
+- **Caddy `encode zstd gzip`:** la app viajaba sin comprimir (~730 KB); en datos malos la carga se cortaba (Edu no podía entrar desde el Samsung). Ahora ~1/3. Config en `deploy/pi/caddy`.
+
 ## 2026-12-25 Samsung mudo al entrar (micrófono guardado)
 
 - **Qué:** en `getSelectedMicStream`, en Android se cierra el micrófono abierto antes de volver a abrir el micrófono guardado por id exacto.

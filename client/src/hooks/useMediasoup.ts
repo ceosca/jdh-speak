@@ -1104,6 +1104,8 @@ export function useMediasoup() {
   // Current room voice bitrate in kbps (128 = original). Re-applied to new
   // senders on (re)produce / new P2P connection so they match the room.
   const roomBitrateRef = useRef(128);
+  // Local adaptive uplink cap (kbps), <= roomBitrateRef. See the adaptive-bitrate effect.
+  const adaptiveCapRef = useRef(128);
   // P2P
   const p2pConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   // Remote ICE candidates that arrived before their peer connection had a
@@ -2160,6 +2162,77 @@ export function useMediasoup() {
     }
   }, [metronomeRunning, metronomeBpm]);
 
+  // ADAPTIVE UPLINK BITRATE. The room bitrate is a fixed ceiling; on a weak uplink
+  // (phone on the move) sending it anyway saturates the upload and everyone loses you
+  // while you still hear them. Every 2 s read the receiver's RTCP reports for our audio
+  // senders (P2P + SFU producer): on loss > 5 % or RTT > 800 ms step the cap down (x0.6,
+  // floor 24 kbps); after 10 s clean (loss < 1 %, RTT < 400 ms) step back up (x1.3) to
+  // the room bitrate. Local only — the room setting is untouched.
+  useEffect(() => {
+    let goodStreak = 0;
+    let lastApplied = 0;
+    const senders = (): RTCRtpSender[] => {
+      const out: RTCRtpSender[] = [];
+      for (const pc of p2pConnectionsRef.current.values()) {
+        if (pc.connectionState !== "connected") continue;
+        const s = pc.getSenders().find((x) => x.track?.kind === "audio");
+        if (s) out.push(s);
+      }
+      const prod = producerRef.current;
+      if (modeRef.current === "sfu" && prod && !prod.closed && !prod.paused && prod.rtpSender)
+        out.push(prod.rtpSender);
+      return out;
+    };
+    const id = window.setInterval(() => {
+      void (async () => {
+        const list = senders();
+        const room = roomBitrateRef.current;
+        if (adaptiveCapRef.current > room) adaptiveCapRef.current = room;
+        if (list.length === 0) return;
+        let loss = 0;
+        let rtt = 0;
+        let seen = false;
+        for (const s of list) {
+          try {
+            const stats = await s.getStats();
+            stats.forEach((r) => {
+              if (r.type !== "remote-inbound-rtp") return;
+              seen = true;
+              if (typeof r.fractionLost === "number") loss = Math.max(loss, r.fractionLost);
+              if (typeof r.roundTripTime === "number") rtt = Math.max(rtt, r.roundTripTime);
+            });
+          } catch {
+            /* sender closed meanwhile */
+          }
+        }
+        if (!seen) return;
+        const cur = adaptiveCapRef.current;
+        let next = cur;
+        if (loss > 0.05 || rtt > 0.8) {
+          goodStreak = 0;
+          next = Math.max(24, Math.floor(cur * 0.6));
+        } else if (loss < 0.01 && rtt < 0.4) {
+          if (++goodStreak >= 5 && cur < room) {
+            goodStreak = 0;
+            next = Math.min(room, Math.ceil(cur * 1.3));
+          }
+        } else {
+          goodStreak = 0;
+        }
+        adaptiveCapRef.current = next;
+        if (next !== lastApplied) {
+          lastApplied = next;
+          if (next !== cur)
+            console.info(
+              `[bitrate] adapt ${cur}→${next} kbps (loss=${loss.toFixed(3)} rtt=${rtt.toFixed(3)})`,
+            );
+          for (const s of list) void setSenderMaxBitrate(s, next);
+        }
+      })();
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, []);
+
   // MEASURED receive latency (objective, from getStats): the NetEQ jitterBufferDelay per
   // incoming audio stream, windowed over the last second, averaged across peers. This is
   // the part of mouth-to-ear latency that differs between jam and normal — so comparing
@@ -3134,7 +3207,10 @@ export function useMediasoup() {
       const g = ensureOutGraph();
       const voiceSender = pc.addTrack(g.outDest.stream.getAudioTracks()[0], g.outDest.stream);
       // Apply the current room bitrate to this new P2P sender's encoder.
-      void setSenderMaxBitrate(voiceSender, roomBitrateRef.current);
+      void setSenderMaxBitrate(
+        voiceSender,
+        Math.min(roomBitrateRef.current, adaptiveCapRef.current),
+      );
       // Re-assert jam high network priority on this new sender.
       void applyJamSenderPriority();
       void applyJamSendPath();
@@ -3197,12 +3273,12 @@ export function useMediasoup() {
           p2pRecoverAttemptsRef.current.set(peerId, 0);
           if (st === "connected") {
             const s = pc.getSenders().find((x) => x.track?.kind === "audio");
-            void setSenderMaxBitrate(s, roomBitrateRef.current);
+            void setSenderMaxBitrate(s, Math.min(roomBitrateRef.current, adaptiveCapRef.current));
             window.setTimeout(() => {
               // Closed/replaced meanwhile (e.g. a switch to SFU) → setParameters would throw.
               if (pc.connectionState === "closed" || p2pConnectionsRef.current.get(peerId) !== pc)
                 return;
-              void setSenderMaxBitrate(s, roomBitrateRef.current);
+              void setSenderMaxBitrate(s, Math.min(roomBitrateRef.current, adaptiveCapRef.current));
             }, 1200);
           }
           return;
@@ -4160,6 +4236,7 @@ export function useMediasoup() {
 
         // Match the room's current voice bitrate (late joiner / reconnect).
         roomBitrateRef.current = joinRes.audioBitrate ?? 128;
+        adaptiveCapRef.current = roomBitrateRef.current;
         // Seats are room-wide, so adopt whatever the room already has.
         store.getState().setSpatialPositions(joinRes.spatialPositions ?? {});
         // Spatial on/off is room state too — adopt the room's current mode.
@@ -4715,6 +4792,7 @@ export function useMediasoup() {
       // brief reconnect gap, which is fine for a deliberate quality change.
       socket.on("bitrate-changed", ({ kbps, by }: { kbps: number; by?: string }) => {
         roomBitrateRef.current = kbps;
+        adaptiveCapRef.current = kbps;
         const name = by ?? announce_a_participant();
         store
           .getState()
