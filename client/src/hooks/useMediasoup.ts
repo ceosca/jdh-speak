@@ -589,8 +589,8 @@ function diagSend(reason: string) {
 }
 // Phone diagnostics OFF: the 50 ms sampler + 10 s getStats/fetch drained phone batteries.
 const PHONE_DIAG = false;
-// Adaptive uplink bitrate: OFF — suspected of the crackling right after it shipped.
-const ADAPTIVE_BITRATE = false;
+// Adaptive uplink bitrate (see the adaptive-bitrate effect).
+const ADAPTIVE_BITRATE = true;
 if (isPhone && PHONE_DIAG) {
   window.setInterval(diagClockSample, 50);
   window.setInterval(() => {
