@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-25 Samsung mudo al entrar (micrófono guardado)
+
+- **Qué:** en `getSelectedMicStream`, en Android se cierra el micrófono abierto antes de volver a abrir el micrófono guardado por id exacto.
+- **Por qué:** abría el segundo con el primero todavía abierto, Chrome no entraba en modo comunicación y el Samsung de Edu mandaba silencio (lo oían a él, él no se oía). Mismo patrón que el arreglo del 6b3b14f.
+
 ## 2026-12-21 Apagado el diagnóstico de teléfonos (batería)
 
 - **Qué:** el diagnóstico temporal de celulares (muestreo cada 50 ms + getStats de todos los peers y un fetch cada 10 s) queda apagado con `PHONE_DIAG = false` en `useMediasoup.ts`.

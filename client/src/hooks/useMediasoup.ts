@@ -2980,12 +2980,23 @@ export function useMediasoup() {
       const r = resolveSavedDevice(savedId, savedLabel, mics);
       const got = stream.getAudioTracks()[0]?.getSettings().deviceId ?? "";
       if (!isIOS && r.value && r.value !== got) {
-        try {
-          const better = await getMicrophoneStream(r.value, processing, lowLatency, true);
+        if (isAndroid) {
+          // Android: close the old mic FIRST. Opening a second input while one is open
+          // keeps Chrome out of MODE_IN_COMMUNICATION and Samsung then captures silence.
           stream.getTracks().forEach((t) => t.stop());
-          stream = better;
-        } catch {
-          /* the intended device is busy/gone — keep what we have */
+          try {
+            stream = await getMicrophoneStream(r.value, processing, lowLatency, true);
+          } catch {
+            stream = await getMicrophoneStream(targetId, processing, lowLatency, false);
+          }
+        } else {
+          try {
+            const better = await getMicrophoneStream(r.value, processing, lowLatency, true);
+            stream.getTracks().forEach((t) => t.stop());
+            stream = better;
+          } catch {
+            /* the intended device is busy/gone — keep what we have */
+          }
         }
       }
 
