@@ -596,7 +596,7 @@ function diagSend(reason: string) {
   }
 }
 // Phone diagnostics OFF: the 50 ms sampler + 10 s getStats/fetch drained phone batteries.
-const PHONE_DIAG = true; // TEMP (light): Edu's Samsung sends silence — read mic state. No 50 ms sampler.
+const PHONE_DIAG = false;
 // Adaptive uplink bitrate (see the adaptive-bitrate effect).
 const ADAPTIVE_BITRATE = true;
 if (isPhone && PHONE_DIAG) {
