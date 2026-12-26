@@ -589,6 +589,8 @@ function diagSend(reason: string) {
 }
 // Phone diagnostics OFF: the 50 ms sampler + 10 s getStats/fetch drained phone batteries.
 const PHONE_DIAG = false;
+// Adaptive uplink bitrate: OFF — suspected of the crackling right after it shipped.
+const ADAPTIVE_BITRATE = false;
 if (isPhone && PHONE_DIAG) {
   window.setInterval(diagClockSample, 50);
   window.setInterval(() => {
@@ -2169,6 +2171,7 @@ export function useMediasoup() {
   // floor 24 kbps); after 10 s clean (loss < 1 %, RTT < 400 ms) step back up (x1.3) to
   // the room bitrate. Local only — the room setting is untouched.
   useEffect(() => {
+    if (!ADAPTIVE_BITRATE) return;
     let goodStreak = 0;
     let lastApplied = 0;
     const senders = (): RTCRtpSender[] => {
