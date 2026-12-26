@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-25 Teléfonos: socket arranca por polling y sube a WebSocket
+
+- **Qué:** en Android/iPhone `io()` usa `transports: ["polling", "websocket"]` (en computadoras sigue WebSocket primero).
+- **Por qué:** con mala señal el Samsung de Edu cargaba la página pero la conexión WebSocket aparte nunca llegaba al servidor; el polling usa la conexión HTTP/2 que ya anda y después sube a WebSocket.
+
 ## 2026-12-25 Bitrate adaptativo de subida + compresión en Caddy
 
 - **Bitrate adaptativo:** cada 2 s se leen los reportes RTCP de los senders de audio (P2P y productor SFU). Con pérdida > 5 % o RTT > 800 ms el tope baja (x0,6, piso 24 kbps); tras 10 s limpios vuelve a subir (x1,3) hasta el bitrate de la sala. Local, no cambia la sala. Por qué: con mala señal (iPhone en la calle, Samsung de Edu) los 128 kbps fijos saturaban la subida y los demás te perdían.

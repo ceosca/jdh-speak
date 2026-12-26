@@ -4135,8 +4135,12 @@ export function useMediasoup() {
       // connected, `connect` never fired, and the join hung forever ("a algunos no
       // les carga, aleatorio"). tryAllTransports makes socket.io actually attempt
       // the next transport when the first fails on the initial connection.
+      // Phones start on long-polling (rides the HTTP/2 connection the page already loaded
+      // over) and UPGRADE to WebSocket once connected. On a weak mobile link (Edu's
+      // Samsung) the page loaded fine but the separate WebSocket connection never got
+      // through, so the join never reached the server. Desktop keeps WebSocket-first.
       const socket = io({
-        transports: ["websocket", "polling"],
+        transports: isPhone ? ["polling", "websocket"] : ["websocket", "polling"],
         tryAllTransports: true,
       });
       socketRef.current = socket;
