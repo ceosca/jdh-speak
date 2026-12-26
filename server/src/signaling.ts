@@ -105,7 +105,7 @@ export function createSignalingServer(httpServer: HttpServer, recordingManager: 
     // of the call (full teardown+rejoin). 25s ping / 30s timeout tolerates a real blip,
     // like mainstream conferencing apps, and leans on ICE liveness for genuine drops.
     pingInterval: 25000,
-    pingTimeout: 30000,
+    pingTimeout: 60000, // 60 s: weak mobile data (Edu) blacks out >30 s; don't drop the session for that
   });
 
   // When a finished recording is auto-discarded (TTL), tell the room so

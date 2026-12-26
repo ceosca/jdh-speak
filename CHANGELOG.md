@@ -8,6 +8,10 @@
 
 ---
 
+## 2026-12-25 Servidor: pingTimeout 30 s → 60 s
+
+- **Por qué:** con datos muy malos (Motorola de Edu) la red se corta más de 30 s y el servidor lo echaba por "ping timeout", forzando una reentrada completa que corta el audio. Con 60 s esos baches se sobreviven sin reentrar. Requiere reiniciar el servidor.
+
 ## 2026-12-25 Android: socket se queda en polling (sin upgrade a WebSocket)
 
 - **Qué:** `upgrade: !isAndroid` en `io()`.
