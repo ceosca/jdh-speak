@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-26 Bitrate adaptativo v2 (por sender, con deltas reales)
+
+- **Fallas de v1:** aplicaba la peor pérdida/RTT de cualquier sender a todos (un peer malo te bajaba con todos) y releía `fractionLost` viejo cada 2 s, que dividía el tope hasta el piso → todos a 6 kbps.
+- **v2:** tope por sender; pérdida = Δperdidos/Δenviados del intervalo (sin paquetes nuevos no decide); ignora RTT; baja x0,7 solo tras 2 intervalos seguidos con >8 % de pérdida, piso 16 kbps; sube x1,25 tras 10 s con <2 %.
+
 ## 2026-12-26 Bitrate adaptativo APAGADO
 
 - **Qué:** `ADAPTIVE_BITRATE = false`.

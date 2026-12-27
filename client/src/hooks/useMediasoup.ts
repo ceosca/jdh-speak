@@ -598,7 +598,7 @@ function diagSend(reason: string) {
 // Phone diagnostics OFF: the 50 ms sampler + 10 s getStats/fetch drained phone batteries.
 const PHONE_DIAG = false;
 // Adaptive uplink bitrate (see the adaptive-bitrate effect).
-const ADAPTIVE_BITRATE = false; // OFF: dropped EVERYONE to the floor (even a LAN client) — worst-peer stats applied to all senders.
+const ADAPTIVE_BITRATE = true;
 if (isPhone && PHONE_DIAG) {
   window.setInterval(() => {
     void (async () => {
@@ -2179,8 +2179,16 @@ export function useMediasoup() {
   // the room bitrate. Local only — the room setting is untouched.
   useEffect(() => {
     if (!ADAPTIVE_BITRATE) return;
-    let goodStreak = 0;
-    let lastApplied = 0;
+    // PER SENDER, from real packet deltas. v1 bugs (it dropped EVERYONE to the floor):
+    // (1) it took the WORST loss/RTT of any sender and applied it to all of them, so one
+    // bad P2P peer throttled you towards everybody; (2) it re-read the RTCP
+    // `fractionLost`, which only refreshes when a receiver report arrives, so one stale
+    // lossy report was applied again every 2 s and halved the cap down to the floor.
+    // Now each sender has its own cap, loss = Δlost/Δsent over the interval (stale →
+    // no new packets → no decision), RTT is ignored (200 ms intercontinental is normal),
+    // and it needs 2 bad intervals in a row (> 8 % loss) before stepping down.
+    type St = { cap: number; good: number; bad: number; sent: number; lost: number };
+    const state = new WeakMap<RTCRtpSender, St>();
     const senders = (): RTCRtpSender[] => {
       const out: RTCRtpSender[] = [];
       for (const pc of p2pConnectionsRef.current.values()) {
@@ -2195,48 +2203,57 @@ export function useMediasoup() {
     };
     const id = window.setInterval(() => {
       void (async () => {
-        const list = senders();
-        const room = roomBitrateRef.current;
-        if (adaptiveCapRef.current > room) adaptiveCapRef.current = room;
-        if (list.length === 0) return;
-        let loss = 0;
-        let rtt = 0;
-        let seen = false;
-        for (const s of list) {
+        const room = Math.min(roomBitrateRef.current, adaptiveCapRef.current);
+        for (const s of senders()) {
+          let sent = -1;
+          let lost = -1;
           try {
             const stats = await s.getStats();
             stats.forEach((r) => {
-              if (r.type !== "remote-inbound-rtp") return;
-              seen = true;
-              if (typeof r.fractionLost === "number") loss = Math.max(loss, r.fractionLost);
-              if (typeof r.roundTripTime === "number") rtt = Math.max(rtt, r.roundTripTime);
+              if (r.type === "outbound-rtp" && typeof r.packetsSent === "number")
+                sent = r.packetsSent;
+              if (r.type === "remote-inbound-rtp" && typeof r.packetsLost === "number")
+                lost = r.packetsLost;
             });
           } catch {
-            /* sender closed meanwhile */
+            continue;
           }
-        }
-        if (!seen) return;
-        const cur = adaptiveCapRef.current;
-        let next = cur;
-        if (loss > 0.05 || rtt > 0.8) {
-          goodStreak = 0;
-          next = Math.max(8, Math.floor(cur * 0.5));
-        } else if (loss < 0.01 && rtt < 0.4) {
-          if (++goodStreak >= 5 && cur < room) {
-            goodStreak = 0;
-            next = Math.min(room, Math.ceil(cur * 1.3));
+          if (sent < 0 || lost < 0) continue;
+          const st = state.get(s);
+          if (!st) {
+            state.set(s, { cap: room, good: 0, bad: 0, sent, lost });
+            continue;
           }
-        } else {
-          goodStreak = 0;
-        }
-        adaptiveCapRef.current = next;
-        if (next !== lastApplied) {
-          lastApplied = next;
-          if (next !== cur)
+          const dSent = sent - st.sent;
+          const dLost = Math.max(0, lost - st.lost);
+          st.sent = sent;
+          st.lost = lost;
+          if (st.cap > room) st.cap = room;
+          if (dSent < 20) continue; // muted / paused / stale report — no decision
+          const loss = dLost / (dSent + dLost);
+          const cur = st.cap;
+          if (loss > 0.08) {
+            st.good = 0;
+            if (++st.bad >= 2) {
+              st.bad = 0;
+              st.cap = Math.max(16, Math.floor(cur * 0.7));
+            }
+          } else if (loss < 0.02) {
+            st.bad = 0;
+            if (++st.good >= 5 && cur < room) {
+              st.good = 0;
+              st.cap = Math.min(room, Math.ceil(cur * 1.25));
+            }
+          } else {
+            st.good = 0;
+            st.bad = 0;
+          }
+          if (st.cap !== cur) {
             console.info(
-              `[bitrate] adapt ${cur}→${next} kbps (loss=${loss.toFixed(3)} rtt=${rtt.toFixed(3)})`,
+              `[bitrate] adapt ${cur}→${st.cap} kbps (loss=${(loss * 100).toFixed(1)}%)`,
             );
-          for (const s of list) void setSenderMaxBitrate(s, next);
+            void setSenderMaxBitrate(s, st.cap);
+          }
         }
       })();
     }, 2000);
