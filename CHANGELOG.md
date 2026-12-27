@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-26 Bitrate adaptativo APAGADO
+
+- **Qué:** `ADAPTIVE_BITRATE = false`.
+- **Por qué:** bajó a todos al piso a la vez (Cristian, en la LAN del Pi sin pérdida, mandaba 6 kbps) → todos se escuchaban horrible. Toma la peor pérdida/RTT de cualquier sender (cualquier peer con mala conexión en P2P) y se la aplica a todos los senders. No reactivar sin rediseñarlo por sender y con límites más sanos.
+
 ## 2026-12-25 Bitrate adaptativo: piso 8 kbps y baja más rápido
 
 - **Qué:** el adaptativo ahora baja x0,5 por paso (antes x0,6) hasta un piso de 8 kbps (antes 24). Opus sigue siendo inteligible a 8 kbps.

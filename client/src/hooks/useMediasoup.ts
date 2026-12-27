@@ -598,7 +598,7 @@ function diagSend(reason: string) {
 // Phone diagnostics OFF: the 50 ms sampler + 10 s getStats/fetch drained phone batteries.
 const PHONE_DIAG = false;
 // Adaptive uplink bitrate (see the adaptive-bitrate effect).
-const ADAPTIVE_BITRATE = true;
+const ADAPTIVE_BITRATE = false; // OFF: dropped EVERYONE to the floor (even a LAN client) — worst-peer stats applied to all senders.
 if (isPhone && PHONE_DIAG) {
   window.setInterval(() => {
     void (async () => {
