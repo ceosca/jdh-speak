@@ -6,7 +6,7 @@ import { getLocale } from "./i18n";
 
 export const CHAT_RATE_LIMIT = 5; // messages...
 export const CHAT_RATE_WINDOW_MS = 10_000; // ...per this window (mirrors server)
-export const CHAT_TEXT_MAX = 2000;
+export const CHAT_TEXT_MAX = 20000;
 
 // Separates a message from its trailing metadata (the "sent 2 minutes ago"
 // time). A spaced em-dash so the two never run together when the text has no

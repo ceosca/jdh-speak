@@ -8,6 +8,11 @@
 
 ---
 
+## 2027-01-01 Chat: mensajes de hasta 20000 caracteres
+
+- **Qué:** `CHAT_TEXT_MAX` 2000 → 20000 (server `chat-util.ts` y client `lib/chat.ts`).
+- **Por qué:** los textos largos no se enviaban (el server los rechazaba y solo sonaba el "thunk"). Requiere reiniciar el servidor.
+
 ## 2026-12-26 Bitrate adaptativo v2 (por sender, con deltas reales)
 
 - **Fallas de v1:** aplicaba la peor pérdida/RTT de cualquier sender a todos (un peer malo te bajaba con todos) y releía `fractionLost` viejo cada 2 s, que dividía el tope hasta el piso → todos a 6 kbps.

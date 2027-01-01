@@ -4,7 +4,7 @@
 
 export const CHAT_RATE_LIMIT = 5; // messages...
 export const CHAT_RATE_WINDOW_MS = 10_000; // ...per this window
-export const CHAT_TEXT_MAX = 2000; // max chars in a single message
+export const CHAT_TEXT_MAX = 20000; // max chars in a single message (long texts were rejected at 2000)
 export const CHAT_HISTORY_MAX = 100; // messages retained per room for late joiners
 
 export interface ChatMessage {
